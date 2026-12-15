@@ -398,7 +398,7 @@ def main():
         axs[1].plot(o["t"], np.rad2deg(o["th"][:, 0]), color=pl.C[ci], label=lab)
         axs[2].plot(o["t"], np.rad2deg(o["dl"][:, 0]), color=pl.C[ci], label=lab)
         summary[f"step_{c}"] = {"overshoot": float(m["overshoot"][0]), "max_delta_deg": float(np.rad2deg(m["dmax"][0])),
-                                "z_dev_max_m": float(np.abs(o["z"][:, 0] - 1.0).max())}
+                                "z_dev_max_m": float(np.abs(o["z"][:, 0] - P("s2_scenarios.hover_height")).max())}
     axs[0].plot(o["t"], o["xr"][:, 0], color=pl.INK2, ls=":", lw=1, label="reference")
     for sgn in (1, -1):
         axs[2].axhline(sgn * d_lim, color=pl.LIMIT, lw=1.2)
@@ -411,10 +411,11 @@ def main():
 
     # ---------------------------------------------------------------- push recovery
     F, dur = P("s2_scenarios.push_force"), P("s2_scenarios.push_time")
+    t_push, t_sim = P("s2_scenarios.push_start"), P("s2_scenarios.push_sim_time")
     fig, axs = plt.subplots(3, 1, figsize=(8, 7.5), sharex=True)
     for ci, c in enumerate(("pid", "lqr")):
         f, s0 = step_ref(1, size=0.0)
-        o = simulate(c, 1, 5.0, f, s0=s0, push=(F, 0.5, dur))
+        o = simulate(c, 1, t_sim, f, s0=s0, push=(F, t_push, dur))
         lab = "cascaded PID" if c == "pid" else "LQR"
         axs[0].plot(o["t"], o["x"][:, 0] * 100, color=pl.C[ci], label=lab)
         axs[1].plot(o["t"], np.rad2deg(o["th"][:, 0]), color=pl.C[ci])
@@ -422,7 +423,7 @@ def main():
         summary[f"push_{c}"] = {"max_drift_cm": float(np.abs(o["x"][:, 0]).max() * 100),
                                 "max_delta_deg": float(np.rad2deg(np.abs(o["dl"][:, 0]).max()))}
     for a in axs:
-        a.axvspan(0.5, 0.5 + dur, color=pl.GRID)
+        a.axvspan(t_push, t_push + dur, color=pl.GRID)
     for sgn in (1, -1):
         axs[2].axhline(sgn * d_lim, color=pl.LIMIT, lw=1.2)
     axs[0].set(ylabel="x drift [cm]", title=f"Push recovery: {F:.0f} N sideways for {dur * 1e3:.0f} ms (grey band)")
@@ -495,7 +496,7 @@ def main():
             o = run_step(c, plant_kw=kw)
             cases.append((c, "1 m step, " + name, float(np.rad2deg(np.abs(o["dl"]).max()))))
         f, s0 = step_ref(1, size=0.0)
-        o = simulate(c, 1, 5.0, f, s0=s0, push=(F, 0.5, dur))
+        o = simulate(c, 1, t_sim, f, s0=s0, push=(F, t_push, dur))
         cases.append((c, "2 N push, nominal", float(np.rad2deg(np.abs(o["dl"]).max()))))
     fig, ax = plt.subplots(figsize=(8.5, 4.8))
     names = [n for c, n, v in cases if c == "pid"]

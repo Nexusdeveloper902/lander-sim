@@ -329,7 +329,7 @@ def main():
 
     # ---------------------------------------------------------------- baseline map
     base = reach_map(prob=prob2)
-    d_fine = np.linspace(0.05, 2.5, 25)
+    d_fine = np.linspace(d_ax[1] / 2, d_ax[-1], 25)
     bound = np.array([min_time(d, prob=prob2) for d in d_fine])
     fig, ax = plt.subplots(figsize=(7.5, 5))
     draw_map(ax, base, "Reachable pad switches (750 g, 20 deg cone, end of pack)", (d_fine, bound))
@@ -353,13 +353,13 @@ def main():
     # ---------------------------------------------------------------- mass and tilt small multiples
     fig, axs = plt.subplots(2, 3, figsize=(13, 8), sharex=True, sharey=True)
     maps = {}
-    for j, m in enumerate((0.65, 0.75, 0.95)):
+    for j, m in enumerate((sweep("mass.cap")[0], P("mass.cap"), sweep("mass.cap")[1])):
         mp = base if m == P("mass.cap") else reach_map(mass=m, prob=prob2)
         maps[f"{m * 1e3:.0f}g"] = mp
         bd = np.array([min_time(d, mass=m, prob=prob2, iters=10) for d in d_fine])
         draw_map(axs[0, j], mp, f"{m * 1e3:.0f} g, 20 deg cone", (d_fine, bd))
         summary[f"min_tgo_2m_{m * 1e3:.0f}g"] = float(np.interp(2.0, d_fine, bd))
-    for j, tl in enumerate((10.0, 20.0, 30.0)):
+    for j, tl in enumerate((sweep("s3.tilt_cone")[0], P("s3.tilt_cone"), sweep("s3.tilt_cone")[1])):
         mp = base if tl == P("s3.tilt_cone") else reach_map(tilt_deg=tl, prob=prob2)
         maps[f"{tl:.0f}deg"] = mp
         bd = np.array([min_time(d, tilt_deg=tl, prob=prob2, iters=10) for d in d_fine])

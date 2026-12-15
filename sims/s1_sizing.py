@@ -67,7 +67,8 @@ def parts_list_power_scale(temp_c=20):
     """Factor that makes the model's hover current match the parts-list 19 A at 14.8 V, 750 g."""
     tm = ThrustMap()
     W = P("mass.cap") * gravity()
-    I_model = tm.power(W, 14.8, density(temp_c)) / P("propulsion.hover_current_parts_list_voltage")
+    V_pl = P("propulsion.hover_current_parts_list_voltage")
+    I_model = tm.power(W, V_pl, density(temp_c)) / V_pl
     return P("propulsion.hover_current_parts_list") / I_model
 
 
@@ -296,7 +297,8 @@ def main():
         ax.plot(masses * 1e3, [flight_time(m, tc) / 60 for m in masses], color=pl.C[ci], label=f"momentum-theory model, {tc} C")
     ax.plot(masses * 1e3, [flight_time(m, 20, power_scale=k_pl) / 60 for m in masses], color=pl.C[2], ls="--",
             label=f"scaled to parts-list 19 A hover (x{k_pl:.2f} power), 20 C")
-    ax.plot([P("mass.cap") * 1e3], [3.6], "o", color=pl.INK, label="parts-list estimate 3.6 min")
+    ft_pl = P("propulsion.flight_time_parts_list")
+    ax.plot([P("mass.cap") * 1e3], [ft_pl], "o", color=pl.INK, label=f"parts-list estimate {ft_pl} min")
     ax.set(xlabel="All-up mass [g]", ylabel="Hover time to 80 % discharge [min]",
            title="Flight time vs mass (hover, with sag, R = 15 mOhm)")
     ax.legend(fontsize=8)
@@ -309,13 +311,13 @@ def main():
     t_end = hop_duration()
     fig, axs = plt.subplots(3, 1, figsize=(8, 7.5), sharex=True)
     hop_stats = {}
-    for ci, tau in enumerate((0.030, 0.060, 0.120)):
+    tau_lo, tau_hi = sweep("propulsion.motor_tau")
+    for ci, tau in enumerate((tau_lo, P("propulsion.motor_tau"), tau_hi)):
         sol, out, t_td, v_td = Hop(motor_tau=tau).run(t_end)
         lab = f"motor tau = {tau * 1e3:.0f} ms"
         axs[0].plot(sol.t, sol.y[0], color=pl.C[ci], label=lab)
         axs[1].plot(sol.t, out["T"] / (P("mass.cap") * g), color=pl.C[ci], label=lab)
         axs[2].plot(sol.t, out["V"], color=pl.C[ci], label=lab)
-        hover = (sol.t > P("control.s1_climb_time") + 1.0) & (sol.t < P("control.s1_climb_time") + P("control.s1_hover_time"))
         hop_stats[f"tau_{tau * 1e3:.0f}ms"] = {"overshoot_m": float(sol.y[0].max() - P("control.s1_hop_height")),
                                                "touchdown_speed": float(-v_td), "touchdown_time": float(t_td)}
     axs[0].plot(sol.t, out["z_ref"], color=pl.INK2, lw=1, ls=":", label="reference")

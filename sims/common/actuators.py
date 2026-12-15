@@ -3,19 +3,14 @@
 All functions work on numpy arrays so many simulations can run side by side
 (one row per simulation). Symbols match the S2 README.
 
-    first_order_rate(x, x_cmd, tau)        dx/dt = (x_cmd - x) / tau          (lag)
-    servo_rate(delta, delta_cmd, tau, w)   same, but |d delta/dt| <= w         (rate limit)
-    ZeroOrderHold                          holds a command between updates (50 Hz servo PWM)
+    servo_rate(delta, delta_cmd, tau, w)   d delta/dt = (delta_cmd - delta)/tau, but |d delta/dt| <= w
+    servo_rate_max()                       MG90S slew limit in rad/s
     DelayLine                              returns what a signal was `latency` seconds ago
+The 50 Hz servo PWM hold is done inline in s2_planar.simulate (delta_held).
 """
 import numpy as np
 
 from .params import P
-
-
-def first_order_rate(x, x_cmd, tau):
-    """Time derivative of a first-order lag. tau = 0 is not allowed here (handle 'ideal' outside)."""
-    return (x_cmd - x) / tau
 
 
 def servo_rate(delta, delta_cmd, tau, rate_max):
@@ -27,21 +22,6 @@ def servo_rate_max(speed_s_per_60deg=None):
     """MG90S slew rate in rad/s from the datasheet 's per 60 deg' figure."""
     s = P("gimbal.servo_speed") if speed_s_per_60deg is None else speed_s_per_60deg
     return np.deg2rad(60.0) / s
-
-
-class ZeroOrderHold:
-    """Updates its output only every `period` seconds (per row), else holds."""
-
-    def __init__(self, n, period, x0):
-        self.period = np.broadcast_to(np.asarray(period, float), (n,)).copy()
-        self.next_t = np.zeros(n)
-        self.out = np.array(x0, dtype=float).copy()
-
-    def update(self, t, x_new):
-        due = t + 1e-12 >= self.next_t
-        self.out = np.where(due, x_new, self.out)
-        self.next_t = np.where(due, self.next_t + self.period, self.next_t)
-        return self.out, due
 
 
 class DelayLine:

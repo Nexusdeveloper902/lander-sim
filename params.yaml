@@ -113,6 +113,11 @@ propulsion:
     source: student parts-list estimate, 18-20 A at 14.8 V, 750 g (used only to cross-check the model)
     status: estimate
     sweep: [18.0, 20.0]
+  flight_time_parts_list:
+    value: 3.6
+    unit: min
+    source: student parts-list estimate, hover to 80 % discharge at 750 g (cross-check only)
+    status: estimate
   hover_current_parts_list_voltage:
     value: 14.8
     unit: V
@@ -356,6 +361,8 @@ s2_scenarios:
   step_duration: {value: 8.0, unit: s,   source: "long enough to settle", status: design-choice}
   push_force:    {value: 2.0, unit: N,   source: "a firm hand push / gust", status: estimate}
   push_time:     {value: 0.2, unit: s,   source: "push duration (impulse 0.4 N*s)", status: estimate}
+  push_start:    {value: 0.5, unit: s,   source: "time the push starts", status: design-choice}
+  push_sim_time: {value: 5.0, unit: s,   source: "length of the push-recovery run", status: design-choice}
   overshoot_max: {value: 0.20, unit: "-", source: "brief, fail if overshoot > 20 %", status: design-choice}
   diverge_x:     {value: 3.0, unit: m,   source: "|x error| above this = unstable (net is 3 m)", status: design-choice}
   settle_tol:    {value: 0.10, unit: m,  source: "final error must be inside this", status: design-choice}
