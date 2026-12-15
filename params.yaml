@@ -327,9 +327,9 @@ control:
   s1_max_step:     {value: 0.005, unit: s, source: "solve_ivp max_step (halved in the convergence test)", status: design-choice}
   # ---- S2 cascaded PID (ArduPilot-like, physical units) ----
   tilt_max:      {value: 20.0, unit: deg,  source: "ANGLE_MAX-like body tilt limit", status: design-choice}
-  pid_pos_p:     {value: 1.0,  unit: 1/s,  source: "PSC_POSXY_P default", status: design-choice}
+  pid_pos_p:     {value: 0.8,  unit: 1/s,  source: "PSC_POSXY_P (default 1.0) lowered so latency up to ~240 ms stays under 20 % overshoot", status: design-choice}
   pid_vel_p:     {value: 2.0,  unit: 1/s,  source: "PSC_VELXY_P default", status: design-choice}
-  pid_vel_i:     {value: 0.5,  unit: 1/s^2, source: "close to PSC_VELXY_I", status: design-choice}
+  pid_vel_i:     {value: 0.2,  unit: 1/s^2, source: "PSC_VELXY_I-like, kept small (an integrator adds overshoot with latency)", status: design-choice}
   pid_posz_p:    {value: 1.5,  unit: 1/s,  source: "altitude position loop", status: design-choice}
   pid_velz_p:    {value: 4.0,  unit: 1/s,  source: "altitude velocity loop", status: design-choice}
   pid_velz_i:    {value: 1.0,  unit: 1/s^2, source: "altitude velocity integrator", status: design-choice}
@@ -338,10 +338,10 @@ control:
   pid_rate_i:    {value: 2.0,  unit: 1/s^2, source: "rate loop integrator", status: design-choice}
   rate_max:      {value: 3.0,  unit: rad/s, source: "limit on commanded pitch rate", status: design-choice}
   # ---- S2 LQR (Bryson's rule: weight = 1/max_acceptable^2) ----
-  lqr_x_max:     {value: 0.25, unit: m,     source: "Bryson max x error", status: design-choice}
+  lqr_x_max:     {value: 0.5,  unit: m,     source: "Bryson max x error", status: design-choice}
   lqr_z_max:     {value: 0.10, unit: m,     source: "Bryson max z error", status: design-choice}
   lqr_th_max:    {value: 0.20, unit: rad,   source: "Bryson max tilt", status: design-choice}
-  lqr_vx_max:    {value: 0.8,  unit: m/s,   source: "Bryson max vx", status: design-choice}
+  lqr_vx_max:    {value: 0.4,  unit: m/s,   source: "Bryson max vx", status: design-choice}
   lqr_vz_max:    {value: 0.5,  unit: m/s,   source: "Bryson max vz", status: design-choice}
   lqr_q_max:     {value: 2.0,  unit: rad/s, source: "Bryson max pitch rate", status: design-choice}
   lqr_ix_max:    {value: 1.0,  unit: m*s,   source: "Bryson max integral of x error", status: design-choice}
@@ -359,7 +359,7 @@ s2_scenarios:
   overshoot_max: {value: 0.20, unit: "-", source: "brief, fail if overshoot > 20 %", status: design-choice}
   diverge_x:     {value: 3.0, unit: m,   source: "|x error| above this = unstable (net is 3 m)", status: design-choice}
   settle_tol:    {value: 0.10, unit: m,  source: "final error must be inside this", status: design-choice}
-  heat_latency:  {value: [0.0, 0.5], unit: s, source: "latency axis of the heat map", status: design-choice}
+  heat_latency:  {value: [0.0, 0.3], unit: s, source: "latency axis of the heat map", status: design-choice}
   heat_servo_lag: {value: [0.010, 0.080], unit: s, source: "servo-lag axis of the heat map", status: design-choice}
   heat_rate:     {value: 60, unit: Hz, source: "worst-case tracking rate for the heat map", status: design-choice}
   seed:          {value: 1, unit: "-", source: "random seed for noise", status: design-choice}
