@@ -323,6 +323,7 @@ control:
   s1_descent_time: {value: 3.0, unit: s,   source: "min-jerk descent to 0.15 m", status: design-choice}
   s1_flare_height: {value: 0.15, unit: m,  source: "end of descent profile, then constant land speed", status: design-choice}
   s1_land_speed:   {value: 0.25, unit: m/s, source: "final landing descent rate (ArduPilot LAND_SPEED-like)", status: design-choice}
+  s1_land_blend:   {value: 0.5, unit: s, source: "smooth ramp from 0 to land speed after the flare height", status: design-choice}
   s1_max_step:     {value: 0.005, unit: s, source: "solve_ivp max_step (halved in the convergence test)", status: design-choice}
   # ---- S2 cascaded PID (ArduPilot-like, physical units) ----
   tilt_max:      {value: 20.0, unit: deg,  source: "ANGLE_MAX-like body tilt limit", status: design-choice}
