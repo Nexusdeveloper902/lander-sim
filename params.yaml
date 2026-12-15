@@ -371,10 +371,14 @@ s3:
   net_half_width:   {value: 1.5, unit: m,   source: "3 x 3 m net", status: confirmed}
   net_height:       {value: 2.5, unit: m,   source: "net height", status: confirmed}
   pad_a_x:          {value: -1.25, unit: m, source: "original pad near one wall so a 2.5 m divert fits", status: design-choice}
-  glideslope:       {value: 15.0, unit: deg, source: "min approach elevation above the pad (0 = floor only)", status: design-choice}
+  glideslope:       {value: 0.0, unit: deg, source: "approach cone above the pad; 0 = floor only (the brief). 15 deg shown as an overlay", status: design-choice}
+  glideslope_alt:   {value: 15.0, unit: deg, source: "optional safety approach cone, overlay on the reachable map", status: design-choice}
   n_nodes:          {value: 40, unit: "-", source: "discretisation nodes per solve", status: design-choice}
   divert_grid:      {value: [0.0, 2.5, 26], unit: "m (start, stop, count)", source: "brief", status: design-choice}
   tgo_grid:         {value: [0.5, 4.0, 29], unit: "s (start, stop, count)", source: "brief", status: design-choice}
+  keepout_center:   {value: [0.0, 0.08], unit: m, source: "pillar between the two pads, slightly off the straight line so the two sides differ", status: design-choice}
+  keepout_example_tgo: {value: 3.5, unit: s, source: "time-to-go for the 3-D keep-out example", status: design-choice}
+  keepout_example_x: {value: [-1.0, 1.0], unit: m, source: "x of the switch point and of the new pad in the keep-out example (both at y = 0)", status: design-choice}
   keepout_radius:   {value: 0.20, unit: m, source: "pillar-shaped keep-out between start and pad", status: design-choice}
   landing_tol:      {value: 0.10, unit: m, source: "brief, landed within 10 cm counts as success", status: design-choice}
   n_tracked_paths:  {value: 20, unit: "-", source: "brief", status: design-choice}
