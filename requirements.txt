@@ -1,0 +1,11 @@
+# Tested with Python 3.13 on Linux (CPU only). Install inside a venv:
+#   python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+control==0.10.2
+cvxpy==1.9.4
+# clarabel is the conic solver cvxpy installs by default; pinned so S3 solve times are reproducible
+clarabel==0.11.1
+PyYAML==6.0.5
+pytest==9.2.0

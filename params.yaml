@@ -1,0 +1,381 @@
+# params.yaml -- every physical number used by the simulations.
+#
+# Each leaf has:
+#   value  : the number (or list) used by the code
+#   unit   : SI unless noted ("gf" = gram-force, "-" = dimensionless)
+#   source : where the number comes from
+#   status : confirmed | estimate | to-measure | design-choice
+#   sweep  : (optional) [low, high] range explored by the sims
+#
+# "confirmed" means a datasheet / maker value or a calculation the student already did.
+# "estimate" means a reasoned guess; "to-measure" means it should be measured on the bench
+# before trusting the result; "design-choice" means a value we picked (gains, grids).
+# Code reads values through sims/common/params.py:  P("battery.r_internal")
+
+environment:
+  gravity:
+    value: 9.776
+    unit: m/s^2
+    source: student calculation for Sabaneta, 1550 m, latitude 6.15 N
+    status: confirmed
+  standard_gravity:
+    value: 9.80665
+    unit: m/s^2
+    source: definition of the gram-force (1 gf = 9.80665e-3 N)
+    status: confirmed
+  site_altitude:
+    value: 1550
+    unit: m
+    source: Sabaneta, Antioquia
+    status: confirmed
+  rho_sea_level:
+    value: 1.225
+    unit: kg/m^3
+    source: ISA sea level, 15 C (assumed condition of the maker's thrust test)
+    status: estimate
+  rho_20C:
+    value: 0.999
+    unit: kg/m^3
+    source: student calculation, 1550 m, 20 C (ratio 0.815 to sea level)
+    status: confirmed
+  rho_24C:
+    value: 0.985
+    unit: kg/m^3
+    source: student calculation, 1550 m, 24 C (ratio 0.804 to sea level)
+    status: confirmed
+
+propulsion:
+  n_motors:
+    value: 2
+    unit: "-"
+    source: coaxial pair, counter-rotating
+    status: confirmed
+  motor_mass:
+    value: 0.0479
+    unit: kg
+    source: EMAX ECO II 2807 1700KV datasheet
+    status: confirmed
+  single_motor_max_thrust:
+    value: 2100
+    unit: gf
+    source: EMAX maker table, HQ 7x4x3 prop, 16.8 V, sea level, 100 % throttle
+    status: estimate
+  single_motor_max_current:
+    value: 51.2
+    unit: A
+    source: EMAX maker table, same test point
+    status: estimate
+  reference_voltage:
+    value: 16.8
+    unit: V
+    source: EMAX maker table test voltage (4S full)
+    status: confirmed
+  coax_thrust_factor:
+    value: 1.6
+    unit: "-"
+    source: rule of thumb, coax pair ~1.6x one isolated rotor at equal throttle
+    status: to-measure
+    sweep: [1.3, 1.7]
+  coax_power_factor:
+    value: 2.0
+    unit: "-"
+    source: assumption, both motors draw about one isolated motor's power at full throttle
+    status: estimate
+  thrust_voltage_exponent:
+    value: 2.0
+    unit: "-"
+    source: T ~ omega^2 and omega ~ KV*V  ->  T ~ V^2 (given in the brief)
+    status: estimate
+  prop_radius:
+    value: 0.0889
+    unit: m
+    source: Gemfan Hurricane 7043 3-blade, 7.0 in diameter
+    status: confirmed
+  motor_tau:
+    value: 0.060
+    unit: s
+    source: typical 7-inch rotor spin-up time constant
+    status: to-measure
+    sweep: [0.030, 0.120]
+  thrust_min_fraction:
+    value: 0.08
+    unit: "-"
+    source: ESC idle / MOT_SPIN_MIN, fraction of max thrust that is always on in flight
+    status: estimate
+  control_reserve_fraction:
+    value: 0.10
+    unit: "-"
+    source: headroom kept for yaw (differential coax speed) and attitude; ArduPilot mixer saturates without it
+    status: design-choice
+  hover_current_parts_list:
+    value: 19.0
+    unit: A
+    source: student parts-list estimate, 18-20 A at 14.8 V, 750 g (used only to cross-check the model)
+    status: estimate
+    sweep: [18.0, 20.0]
+  hover_current_parts_list_voltage:
+    value: 14.8
+    unit: V
+    source: student parts-list estimate (nominal 4S)
+    status: estimate
+
+battery:
+  cells:
+    value: 4
+    unit: "-"
+    source: 4S LiPo
+    status: confirmed
+  capacity:
+    value: 1.550
+    unit: Ah
+    source: pack label 1550 mAh
+    status: confirmed
+  c_rating:
+    value: 150
+    unit: 1/h
+    source: pack label 150C (max current = 232 A, far above need)
+    status: confirmed
+  mass:
+    value: 0.1727
+    unit: kg
+    source: weighed / datasheet
+    status: confirmed
+  v_cell_full:
+    value: 4.20
+    unit: V
+    source: LiPo full charge
+    status: confirmed
+  v_cell_end:
+    value: 3.50
+    unit: V
+    source: student end-of-pack rule (worst case used for the T/W rule)
+    status: confirmed
+  r_internal:
+    value: 0.015
+    unit: ohm
+    source: whole pack + leads, typical new 150C 4S 1550 mAh
+    status: to-measure
+    sweep: [0.010, 0.020]
+  usable_fraction:
+    value: 0.80
+    unit: "-"
+    source: land at 80 % discharge (20 % left) to protect the pack
+    status: design-choice
+  ocv_soc:
+    value: [0.00, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00]
+    unit: "-"
+    source: state-of-charge breakpoints for the open-circuit voltage table
+    status: estimate
+  ocv_cell:
+    value: [3.27, 3.61, 3.69, 3.73, 3.77, 3.79, 3.82, 3.87, 3.92, 3.98, 4.06, 4.20]
+    unit: V
+    source: generic LiPo resting-voltage curve (per cell)
+    status: to-measure
+
+mass:
+  cap:
+    value: 0.750
+    unit: kg
+    source: student all-up mass cap
+    status: design-choice
+    sweep: [0.650, 0.950]
+  tw_min:
+    value: 1.7
+    unit: "-"
+    source: student rule, thrust/weight at end-of-pack
+    status: design-choice
+  # component masses (kg). Motors and battery are confirmed; the rest are estimates.
+  components:
+    motors:          {value: 0.0958, unit: kg, source: "2 x 47.9 g datasheet", status: confirmed}
+    battery:         {value: 0.1727, unit: kg, source: "4S 1550 mAh 150C", status: confirmed}
+    props:           {value: 0.0120, unit: kg, source: "2 x ~6 g Gemfan 7043 3-blade", status: estimate}
+    fc_esc_stack:    {value: 0.0250, unit: kg, source: "FC + two ESCs (or 4-in-1) + standoffs", status: estimate}
+    frame_legs:      {value: 0.1200, unit: kg, source: "carbon plates/tubes + 4 landing legs", status: estimate}
+    gimbal:          {value: 0.0520, unit: kg, source: "2 x MG90S (13.4 g) + brackets + bearings", status: estimate}
+    prop_guards:     {value: 0.0600, unit: kg, source: "ring guard around 7-inch coax", status: estimate}
+    wiring:          {value: 0.0300, unit: kg, source: "XT60, silicone leads, servo leads", status: estimate}
+    leds_markers:    {value: 0.0150, unit: kg, source: "mocap LEDs + mounts", status: estimate}
+    radio_telemetry: {value: 0.0100, unit: kg, source: "RC receiver + telemetry link to PC", status: estimate}
+    fasteners_misc:  {value: 0.0200, unit: kg, source: "screws, zip ties, tape, Velcro", status: estimate}
+
+airframe:
+  lever_arm:
+    value: 0.125
+    unit: m
+    source: distance CoM to gimbal pivot
+    status: estimate
+    sweep: [0.08, 0.16]
+  pitch_inertia:
+    value: 0.006
+    unit: kg*m^2
+    source: estimate from component layout
+    status: to-measure
+    sweep: [0.004, 0.012]
+  cd_area_vertical:
+    value: 0.030
+    unit: m^2
+    source: drag coefficient x area for up/down motion (Cd ~1.0 x ~0.03 m^2 top view)
+    status: estimate
+  cd_area_horizontal:
+    value: 0.025
+    unit: m^2
+    source: drag coefficient x area for sideways motion
+    status: estimate
+  prop_height_landed:
+    value: 0.06
+    unit: m
+    source: height of the lower prop disc above the floor when sitting on the legs
+    status: estimate
+  vehicle_radius:
+    value: 0.15
+    unit: m
+    source: guard ring radius, used as clearance in S3
+    status: estimate
+
+ground_effect:
+  zr_formula_valid_min:
+    value: 0.25
+    unit: "-"
+    source: Cheeseman-Bennett T_in/T_out = 1/(1-(R/4z)^2), brief says valid for z/R >= 0.25
+    status: confirmed
+  zr_clamp:
+    value: 0.5
+    unit: "-"
+    source: our choice. The formula is singular at z/R = 0.25 (ratio -> infinity), so it is never evaluated below z/R = 0.5 (ratio 1.33)
+    status: design-choice
+
+gimbal:
+  limit:
+    value: 10.0
+    unit: deg
+    source: mechanical stop of the gimbal
+    status: estimate
+  servo_speed:
+    value: 0.10
+    unit: s per 60 deg
+    source: MG90S datasheet 0.1 s/60 deg at 4.8-6 V
+    status: estimate
+    sweep: [0.10, 0.11]
+  servo_lag:
+    value: 0.030
+    unit: s
+    source: extra first-order lag of the servo + linkage
+    status: to-measure
+    sweep: [0.020, 0.040]
+  pwm_rate:
+    value: 50
+    unit: Hz
+    source: standard analog servo PWM frame
+    status: confirmed
+  moment_at_limit:
+    value: 0.16
+    unit: N*m
+    source: student estimate, control moment at 10 deg gimbal (checked in S2 as T*l*sin(10 deg))
+    status: estimate
+
+tracking:
+  latency:
+    value: 0.050
+    unit: s
+    source: PS3 Eye mocap -> PC -> MAVLink -> FC, total
+    status: to-measure
+    sweep: [0.020, 0.080]
+  rate:
+    value: 90
+    unit: Hz
+    source: PS3 Eye frame rate used for tracking
+    status: estimate
+    sweep: [60, 120]
+  noise_pos:
+    value: 0.002
+    unit: m
+    source: 1-sigma mocap position noise in a 3 m volume
+    status: estimate
+  noise_vel:
+    value: 0.02
+    unit: m/s
+    source: 1-sigma velocity noise after the flight controller's EKF smoothing
+    status: estimate
+  imu_noise_angle:
+    value: 0.002
+    unit: rad
+    source: 1-sigma attitude noise from the FC's IMU/EKF
+    status: estimate
+  imu_noise_rate:
+    value: 0.01
+    unit: rad/s
+    source: 1-sigma gyro noise after filtering
+    status: estimate
+
+control:
+  inner_rate:
+    value: 400
+    unit: Hz
+    source: ArduPilot CoaxCopter main loop rate
+    status: confirmed
+  # ---- S1 altitude controller (continuous PID with feed-forward) ----
+  s1_kp:    {value: 9.0, unit: 1/s^2, source: "omega_n = 3 rad/s", status: design-choice}
+  s1_kd:    {value: 5.4, unit: 1/s,   source: "zeta = 0.9", status: design-choice}
+  s1_ki:    {value: 3.0, unit: 1/s^3, source: "slow integrator for thrust-map errors", status: design-choice}
+  s1_hop_height:   {value: 1.0, unit: m,   source: "brief", status: design-choice}
+  s1_climb_time:   {value: 2.0, unit: s,   source: "smooth min-jerk climb to hop height", status: design-choice}
+  s1_hover_time:   {value: 3.0, unit: s,   source: "hover hold", status: design-choice}
+  s1_descent_time: {value: 3.0, unit: s,   source: "min-jerk descent to 0.15 m", status: design-choice}
+  s1_flare_height: {value: 0.15, unit: m,  source: "end of descent profile, then constant land speed", status: design-choice}
+  s1_land_speed:   {value: 0.25, unit: m/s, source: "final landing descent rate (ArduPilot LAND_SPEED-like)", status: design-choice}
+  s1_max_step:     {value: 0.005, unit: s, source: "solve_ivp max_step (halved in the convergence test)", status: design-choice}
+  # ---- S2 cascaded PID (ArduPilot-like, physical units) ----
+  tilt_max:      {value: 20.0, unit: deg,  source: "ANGLE_MAX-like body tilt limit", status: design-choice}
+  pid_pos_p:     {value: 1.0,  unit: 1/s,  source: "PSC_POSXY_P default", status: design-choice}
+  pid_vel_p:     {value: 2.0,  unit: 1/s,  source: "PSC_VELXY_P default", status: design-choice}
+  pid_vel_i:     {value: 0.5,  unit: 1/s^2, source: "close to PSC_VELXY_I", status: design-choice}
+  pid_posz_p:    {value: 1.5,  unit: 1/s,  source: "altitude position loop", status: design-choice}
+  pid_velz_p:    {value: 4.0,  unit: 1/s,  source: "altitude velocity loop", status: design-choice}
+  pid_velz_i:    {value: 1.0,  unit: 1/s^2, source: "altitude velocity integrator", status: design-choice}
+  pid_ang_p:     {value: 4.5,  unit: 1/s,  source: "ATC_ANG_PIT_P default", status: design-choice}
+  pid_rate_p:    {value: 15.0, unit: 1/s,  source: "rate loop, gives zeta ~0.9 with ang_p 4.5", status: design-choice}
+  pid_rate_i:    {value: 2.0,  unit: 1/s^2, source: "rate loop integrator", status: design-choice}
+  rate_max:      {value: 3.0,  unit: rad/s, source: "limit on commanded pitch rate", status: design-choice}
+  # ---- S2 LQR (Bryson's rule: weight = 1/max_acceptable^2) ----
+  lqr_x_max:     {value: 0.25, unit: m,     source: "Bryson max x error", status: design-choice}
+  lqr_z_max:     {value: 0.10, unit: m,     source: "Bryson max z error", status: design-choice}
+  lqr_th_max:    {value: 0.20, unit: rad,   source: "Bryson max tilt", status: design-choice}
+  lqr_vx_max:    {value: 0.8,  unit: m/s,   source: "Bryson max vx", status: design-choice}
+  lqr_vz_max:    {value: 0.5,  unit: m/s,   source: "Bryson max vz", status: design-choice}
+  lqr_q_max:     {value: 2.0,  unit: rad/s, source: "Bryson max pitch rate", status: design-choice}
+  lqr_ix_max:    {value: 1.0,  unit: m*s,   source: "Bryson max integral of x error", status: design-choice}
+  lqr_iz_max:    {value: 0.3,  unit: m*s,   source: "Bryson max integral of z error", status: design-choice}
+  lqr_delta_max: {value: 0.12, unit: rad,   source: "Bryson max gimbal (below the 0.175 rad stop)", status: design-choice}
+  lqr_dT_max:    {value: 0.3,  unit: "x weight", source: "Bryson max thrust change as fraction of weight", status: design-choice}
+  lqr_err_clip:  {value: 0.5,  unit: m,     source: "position error fed to LQR is clipped (like ArduPilot's leash)", status: design-choice}
+
+s2_scenarios:
+  step_size:     {value: 1.0, unit: m,   source: "brief", status: design-choice}
+  hover_height:  {value: 1.0, unit: m,   source: "brief", status: design-choice}
+  step_duration: {value: 8.0, unit: s,   source: "long enough to settle", status: design-choice}
+  push_force:    {value: 2.0, unit: N,   source: "a firm hand push / gust", status: estimate}
+  push_time:     {value: 0.2, unit: s,   source: "push duration (impulse 0.4 N*s)", status: estimate}
+  overshoot_max: {value: 0.20, unit: "-", source: "brief, fail if overshoot > 20 %", status: design-choice}
+  diverge_x:     {value: 3.0, unit: m,   source: "|x error| above this = unstable (net is 3 m)", status: design-choice}
+  settle_tol:    {value: 0.10, unit: m,  source: "final error must be inside this", status: design-choice}
+  heat_latency:  {value: [0.0, 0.5], unit: s, source: "latency axis of the heat map", status: design-choice}
+  heat_servo_lag: {value: [0.010, 0.080], unit: s, source: "servo-lag axis of the heat map", status: design-choice}
+  heat_rate:     {value: 60, unit: Hz, source: "worst-case tracking rate for the heat map", status: design-choice}
+  seed:          {value: 1, unit: "-", source: "random seed for noise", status: design-choice}
+
+s3:
+  tilt_cone:        {value: 20.0, unit: deg, source: "brief", status: design-choice, sweep: [10.0, 30.0]}
+  start_height:     {value: 1.5, unit: m,   source: "nominal descent starts in hover at this height", status: design-choice}
+  nominal_time:     {value: 4.0, unit: s,   source: "nominal min-jerk vertical descent duration", status: design-choice}
+  net_half_width:   {value: 1.5, unit: m,   source: "3 x 3 m net", status: confirmed}
+  net_height:       {value: 2.5, unit: m,   source: "net height", status: confirmed}
+  pad_a_x:          {value: -1.25, unit: m, source: "original pad near one wall so a 2.5 m divert fits", status: design-choice}
+  glideslope:       {value: 15.0, unit: deg, source: "min approach elevation above the pad (0 = floor only)", status: design-choice}
+  n_nodes:          {value: 40, unit: "-", source: "discretisation nodes per solve", status: design-choice}
+  divert_grid:      {value: [0.0, 2.5, 26], unit: "m (start, stop, count)", source: "brief", status: design-choice}
+  tgo_grid:         {value: [0.5, 4.0, 29], unit: "s (start, stop, count)", source: "brief", status: design-choice}
+  keepout_radius:   {value: 0.20, unit: m, source: "pillar-shaped keep-out between start and pad", status: design-choice}
+  landing_tol:      {value: 0.10, unit: m, source: "brief, landed within 10 cm counts as success", status: design-choice}
+  n_tracked_paths:  {value: 20, unit: "-", source: "brief", status: design-choice}
+  check_tol:        {value: 0.01, unit: "-", source: "tolerance for post-solve checks (m, m/s, rad, fraction)", status: design-choice}
+  seed:             {value: 2, unit: "-", source: "random seed for path sampling / noise", status: design-choice}
