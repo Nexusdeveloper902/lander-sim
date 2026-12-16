@@ -41,7 +41,8 @@ class Plant:
     """
 
     def __init__(self, n, mass=None, inertia=None, lever=None, servo_lag=None, motor_tau=None,
-                 servo_speed=None, ideal_actuators=False, drag=True):
+                 servo_speed=None, ideal_actuators=False, drag=True, backlash=0.0,
+                 torque_bias=0.0):
         def arr(v, key):
             v = P(key) if v is None else v
             return np.broadcast_to(np.asarray(v, float), (n,)).copy()
@@ -59,9 +60,18 @@ class Plant:
         self.ideal = ideal_actuators
         self.drag = drag
         self.F_ext = np.zeros(n)           # external horizontal push [N]
+        # gear/linkage play [rad], total width. 0 = ideal (the S2 default). The gimbal angle
+        # dl_g only follows the servo horn angle (state DL) once the play is taken up.
+        self.backlash = np.broadcast_to(np.asarray(backlash, float), (n,)).copy()
+        self.dl_g = None
+        # constant pitch torque [N m] from thrust line / CoM not exactly through the pivot (0 = ideal)
+        self.M_bias = np.broadcast_to(np.asarray(torque_bias, float), (n,)).copy()
 
     def rhs(self, s, delta_cmd, T_cmd):
         th, vx, vz, q, dl, T = s[:, TH], s[:, VX], s[:, VZ], s[:, Q], s[:, DL], s[:, TC]
+        dl_servo = dl
+        if self.dl_g is not None:          # backlash active: forces and torque use the gimbal angle
+            dl = self.dl_g
         phi = th - dl                                         # thrust direction from vertical
         Dx = 0.5 * self.rho * self.cdx * vx * np.abs(vx) if self.drag else 0.0
         Dz = 0.5 * self.rho * self.cdz * vz * np.abs(vz) if self.drag else 0.0
@@ -71,12 +81,12 @@ class Plant:
         ds[:, TH] = q
         ds[:, VX] = (T * np.sin(phi) - Dx + self.F_ext) / self.m         # F = m a, horizontal
         ds[:, VZ] = (T * np.cos(phi) - self.m * self.g - Dz) / self.m    # F = m a, vertical
-        ds[:, Q] = T * self.l * np.sin(dl) / self.I                      # torque = I * alpha
+        ds[:, Q] = (T * self.l * np.sin(dl) + self.M_bias) / self.I     # torque = I * alpha
         if self.ideal:
             ds[:, DL] = 0.0
             ds[:, TC] = 0.0
         else:
-            ds[:, DL] = servo_rate(dl, delta_cmd, self.tau_s, self.w_s)  # lag + slew limit
+            ds[:, DL] = servo_rate(dl_servo, delta_cmd, self.tau_s, self.w_s)  # lag + slew limit
             ds[:, TC] = (T_cmd - T) / self.tau_m                          # motor lag
         return ds
 
@@ -85,6 +95,10 @@ class Plant:
         if self.ideal:
             s = s.copy()
             s[:, DL], s[:, TC] = delta_cmd, T_cmd
+        if np.any(self.backlash > 0):
+            # play operator: the gimbal stays put until the horn pushes it from either side
+            g0 = s[:, DL] if self.dl_g is None else self.dl_g
+            self.dl_g = np.clip(g0, s[:, DL] - self.backlash / 2, s[:, DL] + self.backlash / 2)
         k1 = self.rhs(s, delta_cmd, T_cmd)
         k2 = self.rhs(s + 0.5 * dt * k1, delta_cmd, T_cmd)
         k3 = self.rhs(s + 0.5 * dt * k2, delta_cmd, T_cmd)
@@ -225,7 +239,8 @@ def thrust_limits(mass):
 
 
 def simulate(controller, n, t_end, ref_fn, s0=None, latency=None, track_rate=None, noise=True,
-             push=None, seed=None, plant_kw=None, stop_on_floor=False, log_every=4):
+             push=None, seed=None, plant_kw=None, stop_on_floor=False, log_every=4,
+             deadband=0.0, noise_pos=None, noise_vel=None, gust_std=0.0, gust_tau=1.0, common_random=False):
     """Run n simulations side by side.
 
     ref_fn(t) -> (n, 6) array [x, z, vx, vz, ax, az] reference
@@ -241,10 +256,13 @@ def simulate(controller, n, t_end, ref_fn, s0=None, latency=None, track_rate=Non
     lat_steps = np.round(lat / dt).astype(int)
     pwm_period = 1.0 / P("gimbal.pwm_rate")
     rng = np.random.default_rng(P("s2_scenarios.seed") if seed is None else seed)
-    sp, sv = P("tracking.noise_pos"), P("tracking.noise_vel")
+    sp = np.broadcast_to(np.asarray(P("tracking.noise_pos") if noise_pos is None else noise_pos, float), (n,))
+    sv = np.broadcast_to(np.asarray(P("tracking.noise_vel") if noise_vel is None else noise_vel, float), (n,))
     sa, sr = P("tracking.imu_noise_angle"), P("tracking.imu_noise_rate")
     if not noise:
-        sp = sv = sa = sr = 0.0
+        sp, sv, sa, sr = 0.0 * sp, 0.0 * sv, 0.0, 0.0
+    db = np.broadcast_to(np.asarray(deadband, float), (n,))      # servo deadband [rad], total width
+    gust = np.zeros(n)          # room-air gust force [N], a random walk that forgets itself (Ornstein-Uhlenbeck)
 
     if controller == "pid":
         ctl = CascadedPID(n, plant.m)
@@ -281,19 +299,22 @@ def simulate(controller, n, t_end, ref_fn, s0=None, latency=None, track_rate=Non
         next_track = np.where(due, next_track + 1.0 / rate, next_track)
         old = hist.read(k, lat_steps)
         meas = np.stack([old[:, X], old[:, Z], old[:, VX], old[:, VZ]], axis=1)
-        meas = meas + rng.normal(0, 1, meas.shape) * np.array([sp, sp, sv, sv])
+        meas = meas + rng.normal(0, 1, (1 if common_random else n, 4)) * np.stack([sp, sp, sv, sv], axis=1)
         ctl.outer(meas, ref, 1.0 / rate, due)
         # --- IMU (fresh) -> inner loop at 400 Hz
-        imu = np.stack([s[:, TH], s[:, Q]], axis=1) + rng.normal(0, 1, (n, 2)) * np.array([sa, sr])
+        imu = np.stack([s[:, TH], s[:, Q]], axis=1) + rng.normal(0, 1, (1 if common_random else n, 2)) * np.array([sa, sr])
         if isinstance(ctl, LQRController):
             d_cmd, T_cmd = ctl.inner(imu, dt, T_lo, T_hi, ref)
         else:
             d_cmd, T_cmd = ctl.inner(imu, dt, T_lo, T_hi)
         # --- servo PWM frame: the servo only sees a new command every 20 ms
         if t + 1e-12 >= next_pwm:
-            delta_held = d_cmd.copy()
+            # servo deadband: the servo ignores a new pulse width closer than db/2 to its current target
+            delta_held = np.where(np.abs(d_cmd - delta_held) > db / 2, d_cmd, delta_held)
             next_pwm += pwm_period
-        plant.F_ext[:] = push[0] if push[1] <= t < push[1] + push[2] else 0.0
+        if np.any(gust_std):
+            gust += -gust / gust_tau * dt + gust_std * np.sqrt(2 * dt / gust_tau) * rng.normal(0, 1, 1 if common_random else n)
+        plant.F_ext[:] = (push[0] if push[1] <= t < push[1] + push[2] else 0.0) + gust
         s_new = plant.step(s, delta_held, T_cmd, dt)
         if stop_on_floor:
             hit = (~landed) & (s_new[:, Z] <= 0.0) & (t > 0.05)

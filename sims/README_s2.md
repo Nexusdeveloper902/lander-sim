@@ -92,6 +92,25 @@ then `control.lqr(A, B, Q, R)` returns the gain K with `u = −K (s − s_ref)`.
 (delayed) mocap position/velocity and the fresh IMU tilt and rate. The position error is clipped to ±0.5 m (like ArduPilot's leash)
 and the integrators only run inside that clip (anti-windup). Stock ArduPilot can't run this; it's a benchmark for a future custom inner loop.
 
+*Retune on 2026-12-16:* a 0.25 m step overshot 21.6 %, because the slow integrator was too strong for small errors.
+The largest acceptable position error in Bryson's rule went from 0.5 m to 0.35 m (`control.lqr_x_max`) and the
+largest acceptable integrated error from 1.0 to 4.0 m·s (`control.lqr_ix_max`), i.e. a 16× weaker integral weight.
+Now 0.25 / 0.5 / 1 / 2 m steps overshoot about 9 / 7 / 3 / 2 %. A test checks every step size against the 20 % spec.
+
+## 7. Servo imperfections, trim torque and gusts (options added 2026-12-16, used by S4)
+
+All are off by default, so the results above are unchanged (a test checks this bit for bit).
+
+| option | model | physical meaning |
+|---|---|---|
+| `deadband` (radians) | the servo ignores a new command closer than deadband/2 to the one it holds | a cheap servo does not react to tiny pulse-width changes |
+| `plant_kw=dict(backlash=b)` | gimbal angle `δ_g` only moves when the servo angle `δ` pushes it past ±b/2 (a "play" operator) | slack in the horn, linkage and gears |
+| `plant_kw=dict(torque_bias=M)` | adds a constant M to `I θ'' = T l sin δ + M` | thrust line a few mm off the pivot, so the vehicle needs a trim gimbal angle |
+| `gust_std`, `gust_tau` | `F_gust' = −F_gust/τ + σ √(2/τ) · noise` (Ornstein-Uhlenbeck) | room air pushes sideways with a random force of size σ that forgets itself over about τ seconds |
+| `noise_pos`, `noise_vel` | per-run mocap noise | lets S4 sweep camera quality |
+| `common_random=True` | every run in the batch gets the same random sequence | so differences between runs come from the swept parameter, not luck |
+
+
 ## Outputs (plots/s2)
 
 | file | shows |

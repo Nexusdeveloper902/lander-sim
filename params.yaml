@@ -343,13 +343,13 @@ control:
   pid_rate_i:    {value: 2.0,  unit: 1/s^2, source: "rate loop integrator", status: design-choice}
   rate_max:      {value: 3.0,  unit: rad/s, source: "limit on commanded pitch rate", status: design-choice}
   # ---- S2 LQR (Bryson's rule: weight = 1/max_acceptable^2) ----
-  lqr_x_max:     {value: 0.5,  unit: m,     source: "Bryson max x error", status: design-choice}
+  lqr_x_max:     {value: 0.35, unit: m,     source: "Bryson max x error", status: design-choice}
   lqr_z_max:     {value: 0.10, unit: m,     source: "Bryson max z error", status: design-choice}
   lqr_th_max:    {value: 0.20, unit: rad,   source: "Bryson max tilt", status: design-choice}
   lqr_vx_max:    {value: 0.4,  unit: m/s,   source: "Bryson max vx", status: design-choice}
   lqr_vz_max:    {value: 0.5,  unit: m/s,   source: "Bryson max vz", status: design-choice}
   lqr_q_max:     {value: 2.0,  unit: rad/s, source: "Bryson max pitch rate", status: design-choice}
-  lqr_ix_max:    {value: 1.0,  unit: m*s,   source: "Bryson max integral of x error", status: design-choice}
+  lqr_ix_max:    {value: 4.0,  unit: m*s,   source: "Bryson max integral of x error (raised from 1.0 on 2026-12-16: small steps overshot 21.6 %)", status: design-choice}
   lqr_iz_max:    {value: 0.3,  unit: m*s,   source: "Bryson max integral of z error", status: design-choice}
   lqr_delta_max: {value: 0.12, unit: rad,   source: "Bryson max gimbal (below the 0.175 rad stop)", status: design-choice}
   lqr_dT_max:    {value: 0.3,  unit: "x weight", source: "Bryson max thrust change as fraction of weight", status: design-choice}
@@ -391,3 +391,57 @@ s3:
   n_tracked_paths:  {value: 20, unit: "-", source: "brief", status: design-choice}
   check_tol:        {value: 0.01, unit: "-", source: "tolerance for post-solve checks (m, m/s, rad, fraction)", status: design-choice}
   seed:             {value: 2, unit: "-", source: "random seed for path sampling / noise", status: design-choice}
+
+# ---------------------------------------------------------------------------------------------
+# S4 (added 2026-12-16): parts specifications and robustness checks
+# ---------------------------------------------------------------------------------------------
+parts:
+  motor_kv:            {value: 1700, unit: rpm/V, source: "EMAX ECO II 2807 1700KV", status: confirmed}
+  loaded_speed_fraction: {value: 0.80, unit: "-", source: "rotor speed under prop load / (KV x V), typical 0.75-0.85", status: estimate}
+  prop_mass:           {value: 0.006, unit: kg, source: "Gemfan 7043 3-blade, one prop", status: estimate}
+  prop_inertia_factor: {value: 0.333, unit: "-", source: "I_prop = k m R^2; k = 1/3 treats each blade as a thin rod from hub to tip", status: estimate}
+  rotor_bell_mass:     {value: 0.020, unit: kg, source: "spinning bell + magnets of a 2807 motor", status: estimate}
+  rotor_bell_radius:   {value: 0.017, unit: m, source: "2807 bell outer radius ~ 17 mm", status: estimate}
+  yaw_speed_split:     {value: 0.15, unit: "-", source: "max fractional speed difference between the two rotors for yaw control", status: estimate, sweep: [0.05, 0.30]}
+  gimbal_mount_mass:   {value: 0.015, unit: kg, source: "motor mount + bearings that swing with the gimbal", status: estimate}
+  gimbal_com_offset:   {value: 0.03, unit: m, source: "distance pivot -> CoM of the swinging motor assembly ALONG the motor axis (0 if balanced)", status: to-measure, sweep: [0.0, 0.05]}
+  gimbal_com_lateral:  {value: 0.001, unit: m, source: "distance of the swinging assembly's CoM SIDEWAYS from the motor axis (build error)", status: to-measure, sweep: [0.0, 0.005]}
+  thrust_line_offset:  {value: 0.002, unit: m, source: "how far the thrust line misses the pivot (build tolerance)", status: to-measure, sweep: [0.0, 0.005]}
+  linkage_ratio:       {value: [1.0, 1.5, 2.0], unit: "servo deg per gimbal deg", source: "candidate servo-horn to gimbal linkage ratios", status: design-choice}
+  servo_stall_torque:  {value: 0.177, unit: N*m, source: "MG90S datasheet 1.8 kg*cm at 4.8 V (2.2 kg*cm at 6 V)", status: estimate}
+  servo_torque_use_max: {value: 0.5, unit: "-", source: "use at most half of stall torque in the worst case (holding accuracy, heat, voltage sag)", status: design-choice}
+  servo_torque_peak_use: {value: 0.8, unit: "-", source: "short worst-case peaks may use up to this fraction of the datasheet stall torque (clone datasheets are optimistic)", status: design-choice}
+  servo_rate_margin:   {value: 2.0, unit: "-", source: "servo slew must be >= 2x the fastest gimbal rate the controller asked for", status: design-choice}
+  servo_deadband:      {value: 0.5, unit: deg, source: "MG90S deadband at the horn (~5 us of pulse width)", status: to-measure, sweep: [0.0, 3.0]}
+  servo_backlash:      {value: 1.0, unit: deg, source: "gear + linkage play at the horn, metal-gear micro servo", status: to-measure, sweep: [0.0, 2.0]}
+  servo_stall_current: {value: 0.7, unit: A, source: "MG90S stall current at 4.8-6 V (datasheets vary)", status: estimate}
+  peripheral_current:  {value: 0.6, unit: A, source: "FC + receiver + telemetry + mocap LEDs on the 5 V rail", status: estimate}
+  bec_margin:          {value: 1.5, unit: "-", source: "BEC rating >= 1.5x worst-case 5 V load", status: design-choice}
+  esc_margin:          {value: 1.25, unit: "-", source: "ESC continuous rating >= 1.25x peak motor current", status: design-choice}
+  battery_c_margin:    {value: 1.5, unit: "-", source: "real C rating >= 1.5x the peak C the flight needs (labels are optimistic)", status: design-choice}
+  connector_rating:    {value: 60.0, unit: A, source: "XT60 continuous rating (maker)", status: estimate}
+  wire_ohm_per_m:      {value: {AWG12: 0.00521, AWG14: 0.00828, AWG16: 0.0132, AWG18: 0.0210}, unit: ohm/m, source: "copper wire tables at 20 C", status: confirmed}
+  main_lead_length:    {value: 0.15, unit: m, source: "battery lead length, one way (the loop is twice this)", status: estimate}
+  wire_drop_max:       {value: 0.02, unit: "-", source: "allow at most 2 % of pack voltage lost in the main leads at peak current", status: design-choice}
+  charge_rate:         {value: 1.0, unit: C, source: "standard LiPo charge rate", status: design-choice}
+  flights_planned:     {value: [60, 120], unit: flights, source: "headline experiment size", status: design-choice}
+  ground_time_per_flight: {value: 10.0, unit: s, source: "armed on the pad before/after each flight (idle draw)", status: estimate}
+
+disturbance:
+  gust_std:   {value: 0.02, unit: N, source: "indoor recirculating prop-wash / air, horizontal force 1-sigma", status: to-measure, sweep: [0.0, 0.05]}
+  gust_tau:   {value: 1.0, unit: s, source: "correlation time of the gusts", status: estimate}
+
+s4:
+  hover_rms_max:   {value: 0.02, unit: m, source: "hover wobble budget: 2 sigma = 4 cm, well inside the 10 cm landing tolerance", status: design-choice}
+  hover_time:      {value: 60.0, unit: s, source: "length of each hover run", status: design-choice}
+  hover_settle:    {value: 10.0, unit: s, source: "ignore the first seconds of each hover run", status: design-choice}
+  mocap_rates:     {value: [30, 60, 75, 120], unit: Hz, source: "PS3 Eye modes (60 Hz at 640x480, up to 120 Hz at 320x240) and a 30 Hz webcam", status: estimate}
+  mocap_noise:     {value: [0.001, 0.002, 0.005, 0.010], unit: m, source: "position noise levels to test", status: design-choice}
+  vel_filter_tau:  {value: 0.05, unit: s, source: "low-pass time constant of a simple finite-difference velocity estimate (no IMU fusion)", status: design-choice}
+  overshoot_spec:  {value: 0.05, unit: "-", source: "tighter design target for the latency spec: 1 m step overshoot <= 5 %", status: design-choice}
+  worst_coax:      {value: 1.3, unit: "-", source: "low end of coax_thrust_factor sweep", status: design-choice}
+  hover_seeds:     {value: 3, unit: "-", source: "random gust/noise sequences averaged per hover cell (same sequences in every cell = common random numbers)", status: design-choice}
+  com_offset_axis: {value: [0.0, 0.001, 0.002, 0.003, 0.005], unit: m, source: "build-tolerance grid: gimbal CoM distance sideways from the motor axis", status: design-choice}
+  thrust_offset_axis: {value: [0.0, 0.001, 0.002, 0.003, 0.005], unit: m, source: "build-tolerance grid: thrust line distance from the pivot", status: design-choice}
+  build_com_offset:    {value: 0.002, unit: m, source: "target build tolerance: gimbal CoM within 2 mm of the motor axis", status: design-choice}
+  build_thrust_offset: {value: 0.002, unit: m, source: "target build tolerance: thrust line within 2 mm of the pivot", status: design-choice}

@@ -95,3 +95,15 @@ def test_nominal_design_passes():
         m = s2.step_metrics(s2.run_step(c))
         assert m["ok"][0]
         assert np.rad2deg(m["dmax"][0]) <= P("gimbal.limit") + 1e-9
+
+
+def test_overshoot_stays_under_spec_for_every_step_size():
+    """Both controllers must keep overshoot <= the 20 % spec for small and large steps, not only the 1 m step
+    they were tuned on (the 2026-12-16 LQR retune fixed 21.6 % on a 0.25 m step)."""
+    sizes = [0.25, 0.5, 1.0, 2.0]
+    for c in ("pid", "lqr"):
+        for size in sizes:
+            f, s0 = s2.step_ref(1, size=size)
+            out = s2.simulate(c, 1, P("s2_scenarios.step_duration"), f, s0=s0)
+            m = s2.step_metrics(out, size=size)
+            assert m["overshoot"][0] <= P("s2_scenarios.overshoot_max"), (c, size, m["overshoot"][0])
